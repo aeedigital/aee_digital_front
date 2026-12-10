@@ -1,6 +1,7 @@
 import { getCadastroInfo } from "@/app/actions/cadastroInfo";
 import { apiFetch, apiUrl } from "@/lib/api";
-import { getQuestionAnswerFromAnswers } from "@/lib/coordinatorQuestions";
+import { findQuestionByLabel } from "@/lib/coordinatorQuestions";
+import { pickCurrentAnswer } from "@/lib/requiredAnswers";
 import { Answer, Form } from "@/interfaces/form.interface";
 
 export type RegionalComposition = {
@@ -28,17 +29,8 @@ type RegionalApi = {
 
 type CentroApi = {
   _id: string;
-  answers?: Answer[];
+  REGIONAL?: string;
 };
-
-function normalizeDateToIso(value?: string) {
-  if (!value) return undefined;
-  if (/^\d{2}\/\d{2}\/\d{4}$/.test(value)) {
-    const [day, month, year] = value.split("/");
-    return `${year}-${month}-${day}`;
-  }
-  return value;
-}
 
 export function formatDateLabel(value?: string) {
   if (!value) return null;
@@ -63,10 +55,8 @@ async function fetchJson<T>(path: string) {
 
 export async function loadCompositionData() {
   const cadastroInfo = await getCadastroInfo();
-  const dateFrom = normalizeDateToIso(cadastroInfo?.start);
-  const dateTo = normalizeDateToIso(cadastroInfo?.end);
-  const startLabel = formatDateLabel(cadastroInfo?.start || dateFrom);
-  const endLabel = formatDateLabel(cadastroInfo?.end || dateTo);
+  const startLabel = formatDateLabel(cadastroInfo?.start);
+  const endLabel = formatDateLabel(cadastroInfo?.end);
   const periodLabel =
     startLabel || endLabel
       ? `${startLabel || "Início não definido"} até ${endLabel || "sem término"}`
@@ -83,32 +73,28 @@ export async function loadCompositionData() {
 
   const regionaisData = (await regionaisResponse.json()) as RegionalApi[];
   const form = (Array.isArray(formData) ? formData[0] : formData) as Form | undefined;
+  const situacaoQuestion = findQuestionByLabel(form, "Situação");
+  if (!situacaoQuestion) throw new Error('Pergunta "Situação" não encontrada no formulário');
+
+  const [centros, situacaoAnswers] = await Promise.all([
+    fetchJson<CentroApi[]>("/centros?fields=REGIONAL"),
+    fetchJson<Answer[]>(
+      `/answers?QUESTION_ID=${encodeURIComponent(situacaoQuestion._id)}`,
+    ),
+  ]);
+  const answersByCentro = new Map<string, Answer[]>();
+  situacaoAnswers.forEach((answer) => {
+    const current = answersByCentro.get(answer.CENTRO_ID) || [];
+    current.push(answer);
+    answersByCentro.set(answer.CENTRO_ID, current);
+  });
   const centrosByRegional = new Map<string, CentroApi[]>();
-
-  for (const regional of regionaisData) {
-    const params = new URLSearchParams();
-    if (dateFrom) params.append("dateFrom", dateFrom);
-    if (dateTo) params.append("dateTo", dateTo);
-    params.append("include", "answers,summaries");
-    params.append("sortBy", "updatedAt:desc");
-
-    const path = params.toString()
-      ? `/regionais/${regional._id}/centros-with-answers?${params.toString()}`
-      : `/regionais/${regional._id}/centros-with-answers`;
-
-    try {
-      const payload = await fetchJson<{ centros?: CentroApi[] }>(path);
-      centrosByRegional.set(regional._id, Array.isArray(payload?.centros) ? payload.centros : []);
-    } catch (error) {
-      console.error("[Composição] Falha ao buscar regional", {
-        regionalId: regional._id,
-        regionalNome: regional.NOME_REGIONAL,
-        path,
-        error,
-      });
-      centrosByRegional.set(regional._id, []);
-    }
-  }
+  centros.forEach((centro) => {
+    if (!centro.REGIONAL) return;
+    const current = centrosByRegional.get(centro.REGIONAL) || [];
+    current.push(centro);
+    centrosByRegional.set(centro.REGIONAL, current);
+  });
 
   const composition = regionaisData
     .map((regional) => {
@@ -120,7 +106,7 @@ export async function loadCompositionData() {
       };
 
       for (const centro of centros) {
-        const situacao = getQuestionAnswerFromAnswers(form, centro.answers, "Situação")?.answer?.ANSWER;
+        const situacao = pickCurrentAnswer(answersByCentro.get(centro._id) || [])?.ANSWER;
         const normalizedStatus =
           situacao === "Integrada" || situacao === "Inscrita" || situacao === "Pendente"
             ? situacao

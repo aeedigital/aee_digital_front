@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import type { Answer, Page, Question, QuestionGroup, Quiz } from "@/interfaces/form.interface";
 import { projectCadastroQuestionGroup } from '@/lib/cadastroViewModel';
+import { formatPublicAnswer } from '@/lib/publicAnswers';
 
 type AnswerCache = Record<string, (Answer & { createdAt?: string; updatedAt?: string })[]>;
 
@@ -29,7 +30,7 @@ function ReadOnlyQuestion({
         {question.IS_REQUIRED ? "*" : ""}
       </label>
       <div className="rounded border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 min-h-[44px]">
-        {isEmpty ? "Sem resposta" : answer?.ANSWER}
+        {isEmpty ? "Sem resposta" : formatPublicAnswer(answer?.ANSWER)}
       </div>
       {isEmpty && question.IS_REQUIRED && (
         <p className="text-red-500 text-xs mt-1">Este campo é obrigatório.</p>

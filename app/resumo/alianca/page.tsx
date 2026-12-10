@@ -186,7 +186,7 @@ function RegionalList() {
       )}
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", width: "100%" }}>
-        {period && <SummariesGraphComponent startDate={period.start} endDate={period.end} />}
+        {period && <SummariesGraphComponent startDate={period.start} endDate={period.end} regionais={regionais} />}
 
         {loading && Array.from({ length: 6 }).map((_, index) => <SkeletonCard key={index} />)}
 

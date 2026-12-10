@@ -9,6 +9,7 @@ export type Ability =
   | "accessHome"
   | "viewAllianceSummary"
   | "viewRegionalSummary"
+  | "viewPublicQueries"
   | "viewCadastro"
   | "managePeople"
   | "manageCenters"
@@ -29,6 +30,7 @@ const ROLE_ABILITIES: Record<UserRole, Ability[]> = {
     "accessHome",
     "viewAllianceSummary",
     "viewRegionalSummary",
+    "viewPublicQueries",
     "viewCadastro",
     "managePeople",
     "manageCenters",
@@ -39,6 +41,7 @@ const ROLE_ABILITIES: Record<UserRole, Ability[]> = {
     "accessHome",
     "viewAllianceSummary",
     "viewRegionalSummary",
+    "viewPublicQueries",
     "viewCadastro",
     "managePeople",
     "manageCenters",
@@ -49,6 +52,7 @@ const ROLE_ABILITIES: Record<UserRole, Ability[]> = {
     "accessHome",
     "viewAllianceSummary",
     "viewRegionalSummary",
+    "viewPublicQueries",
     "viewCadastro",
     "managePeople",
     "manageCenters",
@@ -58,12 +62,14 @@ const ROLE_ABILITIES: Record<UserRole, Ability[]> = {
   coord_regional: [
     "accessHome",
     "viewRegionalSummary",
+    "viewPublicQueries",
     "viewCadastro",
     "manageCenters",
     "manageRegionalCredentials",
   ],
   presidente: [
     "accessHome",
+    "viewPublicQueries",
     "viewCadastro",
     "manageCenters",
   ],
@@ -74,6 +80,7 @@ const ROUTE_ABILITIES: Array<{ pattern: RegExp; ability: Ability }> = [
   { pattern: /^\/cadastro/, ability: "viewCadastro" },
   { pattern: /^\/resumo\/alianca/, ability: "viewAllianceSummary" },
   { pattern: /^\/resumo\/coordenador/, ability: "viewRegionalSummary" },
+  { pattern: /^\/respostas/, ability: "viewPublicQueries" },
   { pattern: /^\/pessoas/, ability: "managePeople" },
   { pattern: /^\/centros/, ability: "manageCenters" },
   { pattern: /^\/credenciais/, ability: "manageRegionalCredentials" },

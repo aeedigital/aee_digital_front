@@ -20,6 +20,7 @@ type NavItem = {
 const NAV_ITEMS: NavItem[] = [
   { label: "Resumo Aliança", path: "/resumo/alianca", ability: "viewAllianceSummary" },
   { label: "Resumo Regional", path: "/resumo/coordenador", ability: "viewRegionalSummary" },
+  { label: "Consultas públicas", path: "/respostas", ability: "viewPublicQueries" },
   { label: "Cadastro", path: "/cadastro", ability: "viewCadastro" },
   { label: "Pessoas", path: "/pessoas", ability: "managePeople" },
   { label: "Centros", path: "/centros", ability: "manageCenters" },

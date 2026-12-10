@@ -11,9 +11,10 @@ interface CoordAnalisisButtonProps {
     coordQuestionAnswered: QuestionAnswer[];
     hasSummary: boolean;
     summaries?: Summary[];
+    detailsLoaded?: boolean;
 }
 
-export function CoordAnalisisButton({ onFinalizarAnalise, centroId: _centroId, coordQuestionAnswered, summaries}: CoordAnalisisButtonProps) {
+export function CoordAnalisisButton({ onFinalizarAnalise, centroId: _centroId, coordQuestionAnswered, summaries, detailsLoaded = true}: CoordAnalisisButtonProps) {
 
     const [summary, setSummary] = useState<Summary | undefined>();
     const [isReady, setIsReady] = useState<boolean>(false);
@@ -25,8 +26,8 @@ export function CoordAnalisisButton({ onFinalizarAnalise, centroId: _centroId, c
             return !answerValue || String(answerValue).trim() === "";
         });
 
-        setIsReady(!hasPendingCoordinatorAnswer && Boolean(summary?._id));
-    }, [coordQuestionAnswered, summary]);
+        setIsReady(detailsLoaded && !hasPendingCoordinatorAnswer && Boolean(summary?._id));
+    }, [coordQuestionAnswered, detailsLoaded, summary]);
 
     useEffect(() => {
         const normalizedSummaries = normalizeSummaries(summaries);

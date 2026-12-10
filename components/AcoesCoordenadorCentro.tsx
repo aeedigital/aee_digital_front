@@ -14,10 +14,11 @@ interface AcoesCentroProps {
   coordQuestionsAnswered: QuestionAnswer[];
   hasSummary: boolean;
   summaries?: Summary[];
+  detailsLoaded?: boolean;
 }
 
 export function AcoesCoordenadorCentro({ onVerRespostas, onVerHistorico, onFinalizarAnalise, centroId, centro, coordQuestionsAnswered,
-  hasSummary, summaries }: AcoesCentroProps) {
+  hasSummary, summaries, detailsLoaded = true }: AcoesCentroProps) {
   return (
     <div className="flex flex-wrap gap-4 p-4 w-full">
       {/* Botão Ver Respostas */}
@@ -47,6 +48,7 @@ export function AcoesCoordenadorCentro({ onVerRespostas, onVerHistorico, onFinal
         centroId={centroId}
         hasSummary={hasSummary}
         summaries={summaries}
+        detailsLoaded={detailsLoaded}
       />
     </div>
   );

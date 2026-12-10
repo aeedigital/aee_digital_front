@@ -16,50 +16,42 @@ export default function ExportCompositionPptButton({
   totals,
 }: ExportCompositionPptButtonProps) {
   const [exporting, setExporting] = useState(false);
+  const [exported, setExported] = useState(false);
 
   async function handleExport() {
     try {
       setExporting(true);
-
-      const response = await fetch("/api/resumo/alianca/composicao/ppt", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          composition,
-          periodLabel,
-          totals,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Falha ao exportar PPT (${response.status})`);
-      }
-
-      const blob = await response.blob();
-      const disposition = response.headers.get("content-disposition") || "";
-      const match = disposition.match(/filename="([^"]+)"/);
-      const fileName = match?.[1] || "composicao-regionais.pptx";
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = fileName;
-      link.click();
-      URL.revokeObjectURL(url);
+      setExported(false);
+      const { downloadCompositionPpt } = await import("@/lib/compositionPpt");
+      await downloadCompositionPpt({ composition, periodLabel, totals });
+      setExported(true);
+    } catch (error) {
+      console.error("[PPT Export] Falha ao gerar apresentação", error);
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível gerar o PowerPoint.",
+      );
     } finally {
       setExporting(false);
     }
   }
 
   return (
-    <button
-      type="button"
-      onClick={handleExport}
-      disabled={exporting || composition.length === 0}
-      className="inline-flex items-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-400 hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-60"
-    >
-      {exporting ? "Exportando PPT..." : "Exportar PPT"}
-    </button>
+    <div className="flex flex-col items-start gap-1">
+      <button
+        type="button"
+        onClick={handleExport}
+        disabled={exporting || composition.length === 0}
+        className="inline-flex items-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-400 hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {exporting ? "Exportando PPT..." : "Exportar PPT"}
+      </button>
+      {exported && (
+        <span role="status" className="text-xs font-medium text-emerald-700">
+          PowerPoint gerado com sucesso.
+        </span>
+      )}
+    </div>
   );
 }
