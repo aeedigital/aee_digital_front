@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 
 import ExportCompositionPptButton from "@/components/ExportCompositionPptButton";
 import {
@@ -13,22 +16,41 @@ const STATUS_LABELS = {
   Pendente: "Pendentes",
 } as const;
 
-export default async function ComposicaoRegionaisPage() {
-  let error: string | null = null;
-  let composition: RegionalComposition[] = [];
-  let periodLabel: string | null = null;
-  let totals = { integradas: 0, inscritas: 0, pendentes: 0, total: 0 };
-  let ranking: RegionalComposition[] = [];
+export default function ComposicaoRegionaisPage() {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [composition, setComposition] = useState<RegionalComposition[]>([]);
+  const [periodLabel, setPeriodLabel] = useState<string | null>(null);
+  const [totals, setTotals] = useState({ integradas: 0, inscritas: 0, pendentes: 0, total: 0 });
+  const [ranking, setRanking] = useState<RegionalComposition[]>([]);
 
-  try {
-    const data = await loadCompositionData();
-    composition = data.composition;
-    periodLabel = data.periodLabel;
-    totals = data.totals;
-    ranking = data.ranking;
-  } catch (err: any) {
-    error = err?.message || "Erro ao carregar composição das regionais.";
-  }
+  useEffect(() => {
+    let active = true;
+
+    loadCompositionData()
+      .then((data) => {
+        if (!active) return;
+        setComposition(data.composition);
+        setPeriodLabel(data.periodLabel);
+        setTotals(data.totals);
+        setRanking(data.ranking);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Erro ao carregar composição das regionais.",
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 md:px-8">
@@ -70,6 +92,12 @@ export default async function ComposicaoRegionaisPage() {
         </div>
       </section>
 
+      {loading && (
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-8 text-center text-sm font-medium text-slate-600">
+          Carregando composição das regionais...
+        </div>
+      )}
+
       {error && (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
           {error}
@@ -99,7 +127,7 @@ export default async function ComposicaoRegionaisPage() {
           </div>
 
           <div className="space-y-4">
-            {composition.length === 0 && !error && (
+            {composition.length === 0 && !error && !loading && (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-10 text-center text-sm text-slate-600">
                 Nenhuma regional encontrada.
               </div>

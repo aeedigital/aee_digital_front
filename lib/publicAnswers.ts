@@ -14,6 +14,13 @@ function normalize(value?: string | null) {
   return value?.trim().toLowerCase() || "";
 }
 
+export function formatPublicAnswer(value?: string | null): string {
+  const normalized = normalize(value);
+  if (normalized === "true") return "Sim";
+  if (normalized === "false") return "Não";
+  return value || "";
+}
+
 function matchesRule(question: QuestionLike, rule: PublicDataHideRule) {
   const questionId = normalize(question.QUESTION_ID ?? question._id);
   const questionText = normalize(question.QUESTION);

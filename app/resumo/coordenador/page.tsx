@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 
 import House_Card from '@/components/House_Card';
-import { Question, Summary, Answer } from '@/interfaces/form.interface'
+import { Question, Summary } from '@/interfaces/form.interface'
 import ValidacaoCoordenacao from '@/components/ValidacaoCoordenacao';
 import { getCadastroInfo } from "@/app/actions/cadastroInfo";
 import { Centro } from '@/interfaces/centro.interface';
@@ -65,7 +65,6 @@ function MainPage() {
   const [totalRespostas, setTotalRespostas] = useState(0);
   const [totalCentros, setTotalCentros] = useState(0);
   const [summaryByCentroId, setSummaryByCentroId] = useState<Record<string, Summary[]>>({});
-  const [answersByCentroId, setAnswersByCentroId] = useState<{ [key: string]: Answer[] }>({});
   const [exportingCsv, setExportingCsv] = useState(false);
 
   const hasLoadedRef = useRef(false); // Use useRef instead of useState
@@ -135,7 +134,7 @@ function MainPage() {
       const params = new URLSearchParams();
       if (dateFromISO) params.append("dateFrom", dateFromISO);
       if (dateToISO) params.append("dateTo", dateToISO);
-      params.set("include", "answers,summaries");
+      params.set("include", "summaries");
       params.append("limitSummaries", "1");
       params.append("sortBy", "updatedAt:desc");
 
@@ -174,13 +173,9 @@ function MainPage() {
         setCentros(centros);
         setRegionalInfo(regionalData || {});
 
-        // Answers e summaries são carregados separadamente para manter cada
-        // resposta abaixo do limite síncrono de payload da API.
-        const answersBycentro: Record<string, Answer[]> = {};
         const summariesBycentro: Record<string, Summary[]> = {};
         for (const centro of centros) {
           const cid = centro._id;
-          answersBycentro[cid] = Array.isArray((centro as any).answers) ? (centro as any).answers : [];
           for (const summary of normalizeSummaries((centro as any).summaries || [])) {
             if (!summariesBycentro[cid]) {
               summariesBycentro[cid] = [];
@@ -201,7 +196,6 @@ function MainPage() {
         }
 
         setSummaryByCentroId(summariesBycentro);
-        setAnswersByCentroId(answersBycentro);
 
         const centrosComSummaries = Object.values(summariesBycentro).filter((arr) => arr.length > 0).length;
         setTotalRespostas(Number(centrosWithAnswers?.totals?.totalRespostas ?? centrosComSummaries));
@@ -368,7 +362,6 @@ function MainPage() {
                   coordenador_questions={questoes_coordenador}
                   form={formulario}
                   summaries={summaryByCentroId[centro._id] || []}
-                  answers={answersByCentroId[centro._id]}
                 />
               ))
             )}

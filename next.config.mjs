@@ -10,6 +10,14 @@ const nextConfig = {
   experimental: {
     cpus: 1,
   },
+  webpack(config, { isServer, webpack }) {
+    if (!isServer) {
+      config.plugins.push(
+        new webpack.IgnorePlugin({ resourceRegExp: /^node:(fs|https)$/ }),
+      );
+    }
+    return config;
+  },
 };
 
 export default nextConfig;

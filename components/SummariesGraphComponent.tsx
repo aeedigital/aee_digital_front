@@ -17,9 +17,6 @@ import {
 } from "chart.js";
 import ChartDataLabels from "chartjs-plugin-datalabels";
 
-import { Summary } from "@/interfaces/form.interface";
-
-
 // Registra os componentes do Chart.js
 ChartJS.register(CategoryScale, LinearScale, LineElement, PointElement, Title, Tooltip, Legend, BarElement, ChartDataLabels);
 
@@ -28,6 +25,12 @@ const EXCLUDED_REGIONAL_IDS = ["670db855de561168547206da"];
 interface SummariesGraphProps {
   startDate: string; // Data no formato brasileiro "dd/mm/yyyy"
   endDate: string;   // Data no formato brasileiro "dd/mm/yyyy"
+  regionais?: Array<{
+    _id?: string;
+    id?: string;
+    centrosCount?: number;
+    finalizadosCount?: number;
+  }>;
 }
 
 // Função para converter datas do formato brasileiro (dd/mm/yyyy) para ISO (yyyy-mm-dd)
@@ -49,98 +52,11 @@ function generateDateRange(start: string, end: string): string[] {
   return dates;
 }
 
-// Função para agrupar eventos por dia
-function groupEventsByDay(data: Summary[]): Record<string, number> {
-  return data.reduce((counts: Record<string, number>, event: Summary) => {
-    const date = new Date(event.createdAt).toISOString().split("T")[0];
-    counts[date] = (counts[date] || 0) + 1;
-    return counts;
-  }, {});
-}
-
-function filterSummariesByPeriod(
-  summaries: Summary[],
-  dateFromISO: string,
-  dateToISO: string
-): Summary[] {
-  return summaries.filter((summary) => {
-    const eventDate = new Date(summary.createdAt);
-    if (Number.isNaN(eventDate.getTime())) return false;
-    const dateKey = eventDate.toISOString().split("T")[0];
-    return dateKey >= dateFromISO && dateKey <= dateToISO;
-  });
-}
-
-type ExcludedRegionalStats = {
-  excludedEventsByDay: Record<string, number>;
-  excludedTotalCentros: number;
-  excludedRespondedCount: number;
+type ProjectionResponse = {
+  found: boolean;
+  totals: { respondingCenters: number };
+  dailyActivity?: Record<string, number>;
 };
-
-async function fetchExcludedRegionalStats(
-  dateFromISO: string,
-  dateToISO: string
-): Promise<ExcludedRegionalStats> {
-  const excludedEventsByDay: Record<string, number> = {};
-  const respondedCentros = new Set<string>();
-  let excludedTotalCentros = 0;
-
-  await Promise.all(
-    EXCLUDED_REGIONAL_IDS.map(async (regionalId) => {
-      const centrosParams = new URLSearchParams();
-      centrosParams.append("REGIONAL", regionalId);
-      centrosParams.append("STATUS", "Pendente,Integrada,Inscrita");
-
-      const [summariesResponse, centrosResponse] = await Promise.all([
-        fetch(apiUrl(`/regionais/${regionalId}/summaries`)),
-        fetch(apiUrl(`/centros?${centrosParams.toString()}`)),
-      ]);
-
-      if (!summariesResponse.ok || !centrosResponse.ok) {
-        throw new Error(`Falha ao buscar dados da regional ${regionalId}`);
-      }
-
-      const summariesData = await summariesResponse.json();
-      const centrosData = await centrosResponse.json();
-
-      const summaries = Array.isArray(summariesData)
-        ? summariesData
-        : Array.isArray(summariesData?.summaries)
-          ? summariesData.summaries
-          : [];
-      const centros = Array.isArray(centrosData)
-        ? centrosData
-        : Array.isArray(centrosData?.centros)
-          ? centrosData.centros
-          : [];
-
-      excludedTotalCentros += centros.length;
-
-      const filteredSummaries = filterSummariesByPeriod(
-        summaries as Summary[],
-        dateFromISO,
-        dateToISO
-      );
-
-      filteredSummaries.forEach((summary) => {
-        if (summary.CENTRO_ID) {
-          respondedCentros.add(summary.CENTRO_ID);
-        }
-      });
-
-      const groupedByDay = groupEventsByDay(filteredSummaries);
-      Object.entries(groupedByDay).forEach(([date, value]) => {
-        excludedEventsByDay[date] = (excludedEventsByDay[date] || 0) + value;
-      });
-    })
-  );
-
-  return {
-    excludedEventsByDay,
-    excludedTotalCentros,
-    excludedRespondedCount: respondedCentros.size,
-  };
-}
 
 const chartOptions = {
   responsive: true,
@@ -175,7 +91,7 @@ const barOptions = {
   },
 };
 
-const SummariesGraphComponent: React.FC<SummariesGraphProps> = ({ startDate, endDate }) => {
+const SummariesGraphComponent: React.FC<SummariesGraphProps> = ({ startDate, endDate, regionais = [] }) => {
   const [chartData, setChartData] = useState<any>(null);
   const [chartDataBar, setChartDataBar] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -198,56 +114,39 @@ const SummariesGraphComponent: React.FC<SummariesGraphProps> = ({ startDate, end
       const dateFromISO = convertDateToISOFormat(startDate);
       const dateToISO = convertDateToISOFormat(endDate);
 
-      // Usar nova rota /summaries/stats com dados agregados
       const params = new URLSearchParams();
-      params.append("dateFrom", dateFromISO);
-      params.append("dateTo", dateToISO);
-      // Enviar status como array (múltiplos parâmetros)
-      ["Pendente", "Integrada", "Inscrita"].forEach(status => {
-        params.append("status", status);
-      });
-
-      const statsResponse = await fetch(apiUrl(`/summaries/stats?${params.toString()}`));
-      if (!statsResponse.ok) {
-        throw new Error(`Erro ao buscar estatísticas (${statsResponse.status})`);
-      }
-      const stats = await statsResponse.json();
-
-      console.log("Dados de stats recebidos:", stats);
-
-      const globalEventsByDay: Record<string, number> = stats.eventsByDay || {};
-      let adjustedEventsByDay: Record<string, number> = { ...globalEventsByDay };
-      let adjustedRespondedCount = Number(stats.respondedCount || 0);
-      let adjustedTotalCentros = Number(stats.totalCentros || 0);
-
-      try {
-        const {
-          excludedEventsByDay,
-          excludedTotalCentros,
-          excludedRespondedCount
-        } = await fetchExcludedRegionalStats(dateFromISO, dateToISO);
-
-        const allDates = new Set([
-          ...Object.keys(globalEventsByDay),
-          ...Object.keys(excludedEventsByDay),
-        ]);
-
-        adjustedEventsByDay = {};
-        allDates.forEach((date) => {
-          const globalValue = globalEventsByDay[date] || 0;
-          const excludedValue = excludedEventsByDay[date] || 0;
-          adjustedEventsByDay[date] = Math.max(0, globalValue - excludedValue);
+      params.append("from", dateFromISO);
+      params.append("to", dateToISO);
+      const query = params.toString();
+      const [globalResponse, ...excludedResponses] = await Promise.all([
+        fetch(apiUrl(`/dashboard-projections/global?${query}`)),
+        ...EXCLUDED_REGIONAL_IDS.map((regionalId) =>
+          fetch(apiUrl(`/dashboard-projections/regions/${regionalId}?${query}`)),
+        ),
+      ]);
+      if (!globalResponse.ok) throw new Error(`Erro ao buscar projeção global (${globalResponse.status})`);
+      const global = (await globalResponse.json()) as ProjectionResponse;
+      const excluded = await Promise.all(
+        excludedResponses.filter((response) => response.ok).map((response) => response.json() as Promise<ProjectionResponse>),
+      );
+      const adjustedEventsByDay = { ...(global.dailyActivity || {}) };
+      excluded.forEach((projection) => {
+        Object.entries(projection.dailyActivity || {}).forEach(([date, count]) => {
+          adjustedEventsByDay[date] = Math.max(0, (adjustedEventsByDay[date] || 0) - count);
         });
-
-        adjustedTotalCentros = Math.max(0, adjustedTotalCentros - excludedTotalCentros);
-        adjustedRespondedCount = Math.max(0, adjustedRespondedCount - excludedRespondedCount);
-        adjustedRespondedCount = Math.min(adjustedRespondedCount, adjustedTotalCentros);
-      } catch (excludedError) {
-        console.warn(
-          "[SummariesGraphComponent] Falha ao excluir regionais configuradas; usando dados globais.",
-          excludedError
-        );
-      }
+      });
+      const excludedIds = new Set(EXCLUDED_REGIONAL_IDS);
+      const includedRegionais = regionais.filter(
+        (regional) => !excludedIds.has(regional._id || regional.id || ''),
+      );
+      const adjustedTotalCentros = includedRegionais.reduce(
+        (total, regional) => total + Number(regional.centrosCount || 0),
+        0,
+      );
+      const adjustedRespondedCount = includedRegionais.reduce(
+        (total, regional) => total + Number(regional.finalizadosCount || 0),
+        0,
+      );
 
       // Gerar intervalo de datas para preencher os gaps
       const allDates = generateDateRange(startDate, endDate);
@@ -293,7 +192,7 @@ const SummariesGraphComponent: React.FC<SummariesGraphProps> = ({ startDate, end
     } finally {
       setLoading(false);
     }
-  }, [startDate, endDate]);
+  }, [startDate, endDate, regionais]);
 
   useEffect(() => {
     fetchData();

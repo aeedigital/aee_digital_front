@@ -56,6 +56,9 @@ const House_Card: React.FC<CardProps> = ({
   const router = useRouter();
 
   const [allAnswers, setAllAnswers] = useState<Answer[]>([]);
+  const [answersLoaded, setAnswersLoaded] = useState(Boolean(answers));
+  const [loadingAnswers, setLoadingAnswers] = useState(false);
+  const [answersError, setAnswersError] = useState<string | null>(null);
   const [situacao, setSituacao] = useState<string>('');
   const [questoesCoordenador, setQuestoesCoordenador] = useState<QuestionAnswer[]>([]);
   const [perguntasFaltantes, setPerguntasFaltantes] = useState<string[]>([]);
@@ -80,41 +83,45 @@ const House_Card: React.FC<CardProps> = ({
     return req;
   }, [form]);
 
-  // 1. Respostas: prioriza prop "answers"; senão, busca com cache por centro
+  // Respostas só são buscadas quando o coordenador abre os detalhes do card.
   useEffect(() => {
-    async function fetchAllAnswers() {
-      try {
-        const key = centro._id;
-        const path = apiUrl(`/answers?CENTRO_ID=${centro._id}`);
-
-        if (!answersCache.has(key)) {
-          const promise = fetch(path).then((res) => res.json());
-          answersCache.set(key, promise);
-        }
-
-        const data = await answersCache.get(key);
-        setAllAnswers(data || []);
-      } catch (error) {
-        console.error('Erro ao buscar as respostas', error);
-      }
-    }
-
     if (answers) {
       setAllAnswers(answers);
+      setAnswersLoaded(true);
       answersCache.set(centro._id, Promise.resolve(answers));
-      return;
-    }
-
-    if (centro?._id) {
-      fetchAllAnswers();
     }
   }, [centro?._id, answers, answersCache]);
 
+  const loadAnswers = useCallback(async () => {
+    if (!centro?._id || loadingAnswers) return;
+    setLoadingAnswers(true);
+    setAnswersError(null);
+    try {
+      if (!answersCache.has(centro._id)) {
+        const promise = fetch(apiUrl(`/centros/${centro._id}/answers`)).then(
+          async (response) => {
+            if (!response.ok) throw new Error(`Falha ao carregar respostas (${response.status})`);
+            return response.json();
+          },
+        );
+        answersCache.set(centro._id, promise);
+      }
+      const data = await answersCache.get(centro._id);
+      setAllAnswers(Array.isArray(data) ? data : []);
+      setAnswersLoaded(true);
+    } catch (error) {
+      answersCache.delete(centro._id);
+      setAnswersError(error instanceof Error ? error.message : 'Falha ao carregar respostas');
+    } finally {
+      setLoadingAnswers(false);
+    }
+  }, [answersCache, centro?._id, loadingAnswers]);
+
   // Mantém cache sincronizado após edições locais
   useEffect(() => {
-    if (!centro?._id) return;
+    if (!centro?._id || !answersLoaded) return;
     answersCache.set(centro._id, Promise.resolve(allAnswers));
-  }, [allAnswers, centro?._id, answersCache]);
+  }, [allAnswers, centro?._id, answersCache, answersLoaded]);
 
   // 2. Assim que tivermos todas as respostas, define situacao e preenche questões do coordenador
   useEffect(() => {
@@ -161,6 +168,12 @@ const House_Card: React.FC<CardProps> = ({
 
   // Define a cor do Card com base no percentual de questões do coordenador
   const getBackgroundColor = useCallback(() => {
+    if (!answersLoaded) {
+      if (!normalizedSummaries.length) return 'bg-red-50';
+      return pickLatestSummary(normalizedSummaries)?.validatedByCoordAt
+        ? 'bg-green-50'
+        : 'bg-yellow-50';
+    }
     if (!questoesCoordenador || questoesCoordenador.length === 0) {
       return 'bg-white';
     }
@@ -248,7 +261,7 @@ const House_Card: React.FC<CardProps> = ({
       return 'bg-red-200';
     }
 
-  }, [questoesCoordenador, normalizedSummaries, finalizou, centro.NOME_CURTO, centro._id, centro.NOME_CENTRO, summaries]);
+  }, [answersLoaded, questoesCoordenador, normalizedSummaries, finalizou, centro.NOME_CURTO, centro._id, centro.NOME_CENTRO, summaries]);
 
   useEffect(() => {
     setBackgroundColor(getBackgroundColor());
@@ -307,6 +320,23 @@ const House_Card: React.FC<CardProps> = ({
       </CardHeader>
 
       <CardContent className="p-0 space-y-3">
+        {!answersLoaded && (
+          <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+            <p className="mb-2">Os detalhes são carregados somente quando necessários.</p>
+            <button
+              type="button"
+              onClick={loadAnswers}
+              disabled={loadingAnswers}
+              className="rounded bg-blue-600 px-3 py-2 font-medium text-white disabled:bg-blue-300"
+            >
+              {loadingAnswers ? 'Carregando detalhes...' : 'Carregar detalhes'}
+            </button>
+            {answersError && <p className="mt-2 text-red-700">{answersError}</p>}
+          </div>
+        )}
+
+        {answersLoaded && (
+          <>
         <div>
           <p className="font-semibold mb-1">Avaliação:</p>
           <FormInput
@@ -347,26 +377,31 @@ const House_Card: React.FC<CardProps> = ({
           )}
         </div>
 
-        <p className="mt-2 text-sm">Perguntas Faltantes: {perguntasFaltantes.length}</p>
+          </>
+        )}
 
-        <div className="mt-2 p-3 bg-white/70 rounded-lg shadow-inner border border-gray-200">
-          <h3 className="text-base font-semibold mb-2 text-gray-800">Pendências</h3>
-          {notMetCriterias.length === 0 ? (
-            <div className="flex items-center text-green-600 font-medium">
-              <FiCheckCircle className="mr-2" />
-              Sem pendências! Tudo está completo.
-            </div>
-          ) : (
-            <ul className="list-none space-y-2">
-              {notMetCriterias.map((criteria, index) => (
-                <li key={index} className="flex items-center bg-red-100 p-2 rounded-md shadow-sm text-red-700">
-                  <FiAlertTriangle className="mr-2" />
-                  <span className="font-medium">{criteria}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        {answersLoaded && <p className="mt-2 text-sm">Perguntas Faltantes: {perguntasFaltantes.length}</p>}
+
+        {answersLoaded && (
+          <div className="mt-2 p-3 bg-white/70 rounded-lg shadow-inner border border-gray-200">
+            <h3 className="text-base font-semibold mb-2 text-gray-800">Pendências</h3>
+            {notMetCriterias.length === 0 ? (
+              <div className="flex items-center text-green-600 font-medium">
+                <FiCheckCircle className="mr-2" />
+                Sem pendências! Tudo está completo.
+              </div>
+            ) : (
+              <ul className="list-none space-y-2">
+                {notMetCriterias.map((criteria, index) => (
+                  <li key={index} className="flex items-center bg-red-100 p-2 rounded-md shadow-sm text-red-700">
+                    <FiAlertTriangle className="mr-2" />
+                    <span className="font-medium">{criteria}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </CardContent>
 
       <div className="mt-3">
@@ -382,6 +417,7 @@ const House_Card: React.FC<CardProps> = ({
           }
           hasSummary={normalizedSummaries.length > 0}
           summaries={normalizedSummaries}
+          detailsLoaded={answersLoaded}
         />
       </div>
     </Card>
