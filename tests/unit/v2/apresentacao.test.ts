@@ -59,7 +59,7 @@ test('apresentação: slides disponíveis variam com o escopo', () => {
 });
 
 test('apresentação: arquivo válido, com logo, slides bem formados e na ordem', () => {
-  const ids = AEE.slidesDaApresentacao(dados).filter((s) => !s.opcional).map((s) => s.id);
+  const ids = AEE.slidesDaApresentacao(dados).filter((s) => s.padrao).map((s) => s.id);
   const e = entradas(AEE.criarApresentacao(dados, ids));
   for (const parte of ['[Content_Types].xml', '_rels/.rels', 'ppt/presentation.xml', 'ppt/theme/theme1.xml', 'ppt/media/logo.jpg']) assert.ok(e[parte], parte);
   assert.deepStrictEqual([...e['ppt/media/logo.jpg'].subarray(0, 3)], [0xff, 0xd8, 0xff]);
@@ -70,7 +70,38 @@ test('apresentação: arquivo válido, com logo, slides bem formados e na ordem'
   const rels1 = texto(e['ppt/slides/_rels/slide1.xml.rels']);
   assert.match(rels1, /media\/logo\.jpg/); // a capa usa o logo
   assert.match(texto(e['ppt/slides/slide1.xml']), /Todas as regionais/);
-  assert.match(texto(e['ppt/slides/slide2.xml']), new RegExp(`${dados.indicadores.percentual.valor}% dos centros concluíram`));
+});
+
+test('apresentação: a composição das regionais vem primeiro e o andamento do cadastro fica desmarcado', () => {
+  const lista = AEE.slidesDaApresentacao(dados);
+  const padrao = lista.filter((s) => s.padrao).map((s) => s.id);
+  for (const id of ['capa', 'composicao', 'porRegional', 'trabalhos', 'encerramento']) assert.ok(padrao.includes(id), id + ' marcado por padrão');
+  for (const id of ['resumo', 'evolucao', 'adesao', 'ranking', 'atencao', 'acessibilidade']) assert.ok(!padrao.includes(id), id + ' desmarcado por padrão');
+  const ids = lista.map((s) => s.id);
+  assert.ok(ids.indexOf('composicao') < ids.indexOf('resumo') && ids.indexOf('porRegional') < ids.indexOf('resumo'));
+  const e = entradas(AEE.criarApresentacao(dados, ['resumo']));
+  assert.match(texto(e['ppt/slides/slide1.xml']), new RegExp(`${dados.indicadores.percentual.valor}% dos centros concluíram`));
+});
+
+test('apresentação: slide de trabalhos mostra o percentual de casas e destaca os menos oferecidos', () => {
+  const e = entradas(AEE.criarApresentacao(dados, ['trabalhos']));
+  const slides = slidesDe(e);
+  assert.strictEqual(slides.length, 1);
+  const t = texto(e[slides[0]]);
+  const menos = [...dados.trabalhos].sort((a, b) => a[2] - b[2] || a[0].localeCompare(b[0], 'pt-BR')).slice(0, 3);
+  assert.ok(t.includes('Menos oferecidos'));
+  for (const l of menos) assert.ok(t.includes(l[0].replace(/&/g, '&amp;')), l[0]);
+  for (const l of dados.trabalhos) assert.ok(t.includes(`>${l[2]}%<`), 'percentual de ' + l[0]);
+  balanceado(t);
+});
+
+test('apresentação: nomes dos centros saem em fonte grande (para projetar)', () => {
+  const e = entradas(AEE.criarApresentacao(dados, ['porRegional']));
+  const abc = slidesDe(e).map((s) => texto(e[s])).find((t) => t.includes('>ABC<'));
+  const nome = base.centros.find((c) => c.status === 'Integrada' && c.regionalId === dados.regionais.find((r) => r.nome === 'ABC').id).nome;
+  const trecho = abc.slice(0, abc.indexOf(nome.replace(/&/g, '&amp;')));
+  const tamanho = Number(trecho.slice(trecho.lastIndexOf('sz="') + 4).split('"')[0]);
+  assert.ok(tamanho >= 1300, 'fonte de pelo menos 13 pt, achei ' + tamanho);
 });
 
 test('apresentação: slide por regional segue o layout do arquivo da AEE (listas numeradas e total de casas)', () => {

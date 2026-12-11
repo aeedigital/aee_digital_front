@@ -40,7 +40,7 @@ const faltasDa = (base, centro, respostas) => {
   return AEE.TOPICOS.map((t) => ({ topico: t, total: Object.keys(AEE.validarTopico(t, respostas[t.id], { exterior })).length })).filter((x) => x.total);
 };
 
-function Analise({ ctx, centro, entrega, comFalta, faltantes }) {
+function Analise({ ctx, centro, entrega, comFalta, faltantes, fechar }) {
   const { estado } = ctx;
   const { base } = estado;
   const [situacao, setSituacao] = useState('');
@@ -53,7 +53,7 @@ function Analise({ ctx, centro, entrega, comFalta, faltantes }) {
     el('option', { value: '' }, 'Escolha uma opção'), opcoes.map((o) => el('option', { key: o, value: o }, o)));
   const finalizar = () => confirmar('Finalizar análise',
     'Confirmar a análise de ' + centro.apelido + '? Situação: ' + situacao + '. Frequente nas reuniões: ' + frequente + '.',
-    () => { AEE.dados.analisar(estado, centro, entrega, { situacao, frequente }, AEE.HOJE); ctx.redesenhar(); aviso('Análise finalizada.'); }, 'Finalizar');
+    () => { AEE.dados.analisar(estado, centro, entrega, { situacao, frequente }, AEE.HOJE); ctx.redesenhar(); fechar(); aviso('Análise finalizada.'); }, 'Finalizar');
   return el(Fragmento, {},
     el('dl', { class: 'dados' }, [['Autoavaliação do centro', auto || 'Sem resposta'], ['Perguntas faltantes', String(faltantes)], ['Pendências', pendencias || 'nenhuma'],
       ...(analise ? [['Situação', analise.situacao], ['Foi frequente nas reuniões', analise.frequente], ['Finalizada em', AEE.dataBR(analise.finalizadaEm)]] : [])]
@@ -73,7 +73,7 @@ function abrirAnalise(ctx, centro, entrega) {
     return;
   }
   const comFalta = faltasDa(base, centro, entrega.respostas);
-  modal({ titulo: centro.apelido, corpo: el(Analise, { ctx, centro, entrega, comFalta, faltantes: comFalta.reduce((n, x) => n + x.total, 0) }) });
+  const janela = modal({ titulo: centro.apelido, corpo: el(Analise, { ctx, centro, entrega, comFalta, faltantes: comFalta.reduce((n, x) => n + x.total, 0), fechar: () => janela.fechar() }) });
 }
 
 function linhaDoCentro(ctx, centro, entrega) {

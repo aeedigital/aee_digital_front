@@ -23,7 +23,7 @@ function Escolha({ slides, dados, marcados }) {
 export function abrirDialogoApresentacao(base, filtro) {
   const dados = AEE.dadosApresentacao(base, filtro, AEE.HOJE);
   const slides = AEE.slidesDaApresentacao(dados);
-  const marcados = new Set(slides.filter((s) => !s.opcional).map((s) => s.id));
+  const marcados = new Set(slides.filter((s) => s.padrao).map((s) => s.id));
   modal({
     titulo: 'Exportar apresentação',
     corpo: el(Escolha, { slides, dados, marcados }),
