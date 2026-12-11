@@ -8,7 +8,7 @@ import type { Answer, Form, Page, Question } from '@/interfaces/form.interface';
 import { apiFetch } from '@/lib/api';
 import { buildCadastroAnswersCache } from '@/lib/cadastroViewModel';
 import { filterResponsesForPublic } from '@/lib/publicAnswers';
-import PublicCentroReadOnly from '@/app/respostas/[regionalId]/[centroId]/PublicCentroReadOnly';
+import PublicCentroReadOnly from '@/app/(legado)/respostas/[regionalId]/[centroId]/PublicCentroReadOnly';
 
 export default function PublicCentroPage() {
   return <Suspense fallback={<p>Carregando respostas...</p>}><CentroContent /></Suspense>;

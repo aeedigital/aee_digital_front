@@ -1,0 +1,99 @@
+:root {
+  --curva: cubic-bezier(.22, 1, .36, 1);
+  --rapido: 180ms;
+  --medio: 280ms;
+}
+
+/* ---------- troca de tela ---------- */
+::view-transition-group(*) { animation-duration: var(--medio); animation-timing-function: var(--curva); }
+::view-transition-old(root) { animation: sumir 110ms ease both; }
+::view-transition-new(root) { animation: surgir var(--medio) var(--curva) 40ms both; }
+.lateral { view-transition-name: lateral; }
+::view-transition-old(lateral), ::view-transition-new(lateral) { animation: none; height: 100%; }
+::view-transition-old(lateral) { display: none; }
+/* o destaque do menu e do seletor desliza até a nova opção */
+.lateral nav a[aria-current="page"] { view-transition-name: menu-ativo; }
+.barra-periodo .segmentos button[aria-pressed="true"] { view-transition-name: segmento-ativo; }
+
+/* ---------- revisão: o tópico entra pela direita ao avançar, pela esquerda ao voltar ---------- */
+.tela-revisao .cartao-topico { view-transition-name: topico; }
+:root[data-transicao="avancar"]::view-transition-old(topico) { animation: sai-esquerda 160ms ease both; }
+:root[data-transicao="avancar"]::view-transition-new(topico) { animation: entra-direita var(--medio) var(--curva) 60ms both; }
+:root[data-transicao="voltar"]::view-transition-old(topico) { animation: sai-direita 160ms ease both; }
+:root[data-transicao="voltar"]::view-transition-new(topico) { animation: entra-esquerda var(--medio) var(--curva) 60ms both; }
+.trilho > i { transition: width 420ms var(--curva); }
+
+/* ---------- quadro do painel que cresce até virar janela ---------- */
+:root[data-transicao="expandir"]::view-transition-group(quadro-ampliado) { animation-duration: 360ms; }
+:root[data-transicao="expandir"]::view-transition-old(quadro-ampliado),
+:root[data-transicao="expandir"]::view-transition-new(quadro-ampliado) { height: 100%; object-fit: cover; object-position: top; }
+
+/* ---------- janelas e avisos ---------- */
+.modal[open] { animation: janela-entra var(--medio) var(--curva) both; }
+.modal[open]::backdrop { animation: aparecer var(--medio) ease both; }
+.modal.saindo { animation: janela-sai 150ms ease both; pointer-events: none; }
+.modal.saindo::backdrop { animation: sumir 150ms ease both; }
+.modal.sem-entrada[open], .modal.sem-entrada[open]::backdrop { animation: none; }
+.aviso { animation: aviso-entra var(--medio) var(--curva) both; }
+.aviso.saindo { animation: sumir 200ms ease both; }
+
+/* ---------- gráficos desenhados ao entrar na tela ou trocar o período ---------- */
+.animar .barra-h .pista i { transform-origin: left; animation: crescer-x 620ms var(--curva) both; }
+.animar .barra-h:nth-child(2) .pista i { animation-delay: 30ms; }
+.animar .barra-h:nth-child(3) .pista i { animation-delay: 60ms; }
+.animar .barra-h:nth-child(4) .pista i { animation-delay: 90ms; }
+.animar .barra-h:nth-child(n+5) .pista i { animation-delay: 120ms; }
+.animar .grafico-svg .coluna { transform-box: fill-box; transform-origin: bottom; animation: crescer-y 620ms var(--curva) both; }
+.animar .grafico-svg .traco { stroke-dasharray: 1; animation: desenhar 900ms var(--curva) both; }
+.animar .grafico-svg .area, .animar .grafico-svg .pico { animation: aparecer 500ms ease 420ms both; }
+.animar .rosca .arco { animation: girar 800ms var(--curva) both; }
+.animar .minigrafico path { stroke-dasharray: 1; animation: desenhar 900ms var(--curva) 120ms both; }
+.animar .quadro, .animar .indicador { animation: surgir 360ms var(--curva) both; }
+.animar .indicador:nth-child(2), .animar .quadro:nth-child(2) { animation-delay: 40ms; }
+.animar .indicador:nth-child(3), .animar .quadro:nth-child(3) { animation-delay: 80ms; }
+.animar .indicador:nth-child(n+4), .animar .quadro:nth-child(n+4) { animation-delay: 120ms; }
+
+/* ---------- pequenos movimentos ---------- */
+.btn, .btn-icone, .lateral nav a, .lateral-acao, .perfil, .segmentos button, .cartao-centro, tbody td,
+.campo, .rotulo input, .rotulo select, .rotulo textarea, .seletor, .escolha .opcoes label {
+  transition: background-color var(--rapido) ease, border-color var(--rapido) ease, color var(--rapido) ease,
+    transform var(--rapido) var(--curva);
+}
+.btn:active:not(:disabled), .btn-icone:active, .segmentos button:active { transform: scale(.97); }
+a.cartao-centro:hover { transform: translateY(-1px); }
+.perfil > .icone { transition: transform var(--rapido) var(--curva); }
+.perfil:hover > .icone { transform: translateX(3px); }
+:root { interpolate-size: allow-keywords; }
+details::details-content { height: 0; overflow: clip; transition: height var(--medio) var(--curva), content-visibility var(--medio) allow-discrete; }
+details[open]::details-content { height: auto; }
+
+@keyframes aparecer { from { opacity: 0; } }
+@keyframes sumir { to { opacity: 0; } }
+@keyframes surgir { from { opacity: 0; transform: translateY(8px); } }
+@keyframes entra-direita { from { opacity: 0; transform: translateX(36px); } }
+@keyframes entra-esquerda { from { opacity: 0; transform: translateX(-36px); } }
+@keyframes sai-esquerda { to { opacity: 0; transform: translateX(-28px); } }
+@keyframes sai-direita { to { opacity: 0; transform: translateX(28px); } }
+@keyframes janela-entra { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+@keyframes janela-sai { to { opacity: 0; transform: translateY(6px) scale(.98); } }
+@keyframes aviso-entra { from { opacity: 0; transform: translateY(10px); } }
+@keyframes crescer-x { from { transform: scaleX(0); } }
+@keyframes crescer-y { from { transform: scaleY(0); } }
+@keyframes desenhar { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes girar { from { stroke-dasharray: 0 400; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*), ::details-content {
+    animation: none !important; transition: none !important;
+  }
+}
+
+/* celular: o cabeçalho muda de altura ao fechar o menu; sem nome de transição ele não "estica" entre o antes e o depois */
+@media (max-width: 860px) {
+  .lateral { view-transition-name: none; }
+  .lateral nav a[aria-current="page"] { view-transition-name: none; }
+}
+
+/* ao expandir um quadro, o menu lateral fica no fundo da imagem (não ganha camada própria que flutuaria sobre a janela) */
+:root[data-transicao="expandir"] .lateral,
+:root[data-transicao="expandir"] .lateral nav a[aria-current="page"] { view-transition-name: none; }

@@ -26,6 +26,6 @@
       "@/helpers/*": ["./helpers/*"]
     }
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", "app/about"],
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", "app/(legado)/about"],
   "exclude": ["node_modules"]
 }

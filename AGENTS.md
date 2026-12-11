@@ -19,8 +19,10 @@ Guia para agentes de codigo neste repositorio (`aee_digital_front`).
 
 ## 2) Estrutura relevante
 
+- `app/(legado)/`: paginas e fluxos atuais (as URLs nao mudam com o grupo de rotas).
+- `app/(v2)/` e `lib/v2/`: novo cadastro anual (`/v2/`), com layout e estilo proprios. Veja `docs/cadastro-v2.md`.
 - `app/`: paginas e fluxos principais.
-  - `app/login/page.tsx`: login e redirecionamento por perfil.
+  - `app/(legado)/login/page.tsx`: login e redirecionamento por perfil.
   - `app/cadastro/*`: preenchimento de formulario, validacao e historico.
   - `app/resumo/alianca/page.tsx`: visao geral de regionais.
   - `app/resumo/coordenador/page.tsx`: visao regional detalhada.
@@ -63,7 +65,7 @@ Guia para agentes de codigo neste repositorio (`aee_digital_front`).
 
 ### Autenticacao e sessao
 
-- Login em `app/login/page.tsx`:
+- Login em `app/(legado)/login/page.tsx`:
   - busca `/passes?user=...&pass=...`;
   - salva usuario no `UserContext` + `localStorage`;
   - grava cookies `userType` e `scope`.

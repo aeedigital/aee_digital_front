@@ -5,12 +5,12 @@ import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Cookies from 'js-cookie';
 
-import { getInitialPage } from '../actions/permitions';
+import { getInitialPage } from '@/app/actions/permitions';
 
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import {UserRole} from '../actions/permitions'
+import {UserRole} from '@/app/actions/permitions'
 import { apiUrl } from "@/lib/api";
 import { getPrimaryRole, normalizeRoles } from "@/lib/access-control";
 
