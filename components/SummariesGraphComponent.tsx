@@ -20,7 +20,7 @@ import ChartDataLabels from "chartjs-plugin-datalabels";
 // Registra os componentes do Chart.js
 ChartJS.register(CategoryScale, LinearScale, LineElement, PointElement, Title, Tooltip, Legend, BarElement, ChartDataLabels);
 
-const EXCLUDED_REGIONAL_IDS = ["670db855de561168547206da"];
+
 
 interface SummariesGraphProps {
   startDate: string; // Data no formato brasileiro "dd/mm/yyyy"
@@ -118,34 +118,15 @@ const SummariesGraphComponent: React.FC<SummariesGraphProps> = ({ startDate, end
       params.append("from", dateFromISO);
       params.append("to", dateToISO);
       const query = params.toString();
-      const [globalResponse, ...excludedResponses] = await Promise.all([
-        fetch(apiUrl(`/dashboard-projections/global?${query}`)),
-        ...EXCLUDED_REGIONAL_IDS.map((regionalId) =>
-          fetch(apiUrl(`/dashboard-projections/regions/${regionalId}?${query}`)),
-        ),
-      ]);
+      const globalResponse = await fetch(apiUrl(`/dashboard-projections/global?${query}`));
       if (!globalResponse.ok) throw new Error(`Erro ao buscar projeção global (${globalResponse.status})`);
       const global = (await globalResponse.json()) as ProjectionResponse;
-      const excluded = await Promise.all(
-        excludedResponses.filter((response) => response.ok).map((response) => response.json() as Promise<ProjectionResponse>),
+      const adjustedEventsByDay = global.dailyActivity || {};
+      const adjustedTotalCentros = regionais.reduce(
+        (total, regional) => total + Number(regional.centrosCount || 0), 0,
       );
-      const adjustedEventsByDay = { ...(global.dailyActivity || {}) };
-      excluded.forEach((projection) => {
-        Object.entries(projection.dailyActivity || {}).forEach(([date, count]) => {
-          adjustedEventsByDay[date] = Math.max(0, (adjustedEventsByDay[date] || 0) - count);
-        });
-      });
-      const excludedIds = new Set(EXCLUDED_REGIONAL_IDS);
-      const includedRegionais = regionais.filter(
-        (regional) => !excludedIds.has(regional._id || regional.id || ''),
-      );
-      const adjustedTotalCentros = includedRegionais.reduce(
-        (total, regional) => total + Number(regional.centrosCount || 0),
-        0,
-      );
-      const adjustedRespondedCount = includedRegionais.reduce(
-        (total, regional) => total + Number(regional.finalizadosCount || 0),
-        0,
+      const adjustedRespondedCount = regionais.reduce(
+        (total, regional) => total + Number(regional.finalizadosCount || 0), 0,
       );
 
       // Gerar intervalo de datas para preencher os gaps
