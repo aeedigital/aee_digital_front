@@ -3,8 +3,8 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { getInitialPage } from './actions/permitions'
-import { UserRole } from './actions/permitions';
+import { getInitialPage } from '@/app/actions/permitions'
+import { UserRole } from '@/app/actions/permitions';
 
 import Cookies from 'js-cookie';
 
