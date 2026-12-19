@@ -1,0 +1,23 @@
+/* Carregamento do histórico em partes: faixa de andamento e esqueleto da tela. */
+.faixa-historico { margin: 0 0 1rem; padding: .75rem 1rem; border-radius: var(--raio); border: 1px solid #e8c98a; background: #fdf5e4; color: #6b4a0f; }
+.faixa-historico.erro { border-color: #e3a3a3; background: #fcecec; color: #8a1f1f; }
+.faixa-historico p { margin: .4rem 0 0; font-size: .85rem; }
+.faixa-historico .linha-entre { display: flex; justify-content: space-between; gap: .75rem; align-items: baseline; }
+.faixa-historico .progresso { margin-top: .5rem; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .7); overflow: hidden; }
+.faixa-historico .progresso i { display: block; height: 100%; background: currentColor; border-radius: 4px; transition: width .35s ease; }
+.faixa-historico .btn { margin-left: .5rem; }
+
+.esqueleto { background: var(--realce); border-radius: 6px; animation: esqueleto-pulso 1.3s ease-in-out infinite; }
+@keyframes esqueleto-pulso { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.esqueleto-tela .e-titulo { height: 1.6rem; width: 14rem; max-width: 70%; margin: 0 0 1rem; }
+.esqueleto-tela .e-cartoes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.esqueleto-tela .e-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.esqueleto-tela .e-linha { height: .75rem; width: 80%; margin: .5rem 0; }
+.esqueleto-tela .e-linha.curta { width: 45%; }
+.esqueleto-tela .e-numero { height: 1.7rem; width: 4rem; margin: .5rem 0; }
+.esqueleto-tela .e-grafico { height: 9rem; margin-top: .5rem; }
+@media (max-width: 720px) {
+  .esqueleto-tela .e-cartoes, .esqueleto-tela .e-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .esqueleto-tela .e-grade { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .esqueleto { animation: none; } .faixa-historico .progresso i { transition: none; } }

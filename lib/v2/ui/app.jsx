@@ -9,6 +9,7 @@ import { UiProvider, aviso, modal } from './ui.jsx';
 import { guarda, gravarPendente, transicao } from './movimento.js';
 import { limparMemoria } from './memoria.js';
 import { TELAS } from '../telas/index.js';
+import { EsqueletoDaTela, FaixaHistorico, partesDaTela } from './historico.jsx';
 
 const MENU = {
   admin: [['Painel', '#/painel', 'painel'], ['Regionais', '#/regionais', 'regionais'], ['Centros', '#/centros', 'centros'],
@@ -136,7 +137,7 @@ function Aplicativo() {
 
   // liga o espelho do servidor e restaura a sessão da aba
   useEffect(() => {
-    nucleo.current.espelho = AEE.ligarApi(estado, cliente, { aviso, aoRefazer: redesenhar });
+    nucleo.current.espelho = AEE.ligarApi(estado, cliente, { aviso, aoRefazer: redesenhar, aoProgresso: bump });
     cliente.aoExpirar(() => {
       limparMemoria(); estado.reiniciar(); sessaoRef.current = null; setSessao(null);
       aviso('Sua sessão terminou. Entre de novo.');
@@ -182,11 +183,19 @@ function Aplicativo() {
     document.title = (h1 ? h1.textContent + ' · ' : '') + 'Aliança Digital';
   });
 
-  const corpo = !rota || rota.redirecionar ? null : el(TELAS[rota.tela] || TELAS.naoEncontrado, { params: rota.params, ctx, key: hash });
+  // lazy: o histórico só começa a chegar quando a tela aberta depende dele; a regional que está na tela vem primeiro
+  const partes = rota && !rota.redirecionar && sessao && sessao.perfil !== 'centro' ? partesDaTela(rota, estado.base) : null;
+  useEffect(() => {
+    if (partes && nucleo.current.espelho) nucleo.current.espelho.carregarHistorico(partes);
+  });
+  const esperando = partes !== null && !AEE.historicoPronto(estado, partes.length ? partes : undefined);
+
+  const corpo = !rota || rota.redirecionar ? null : esperando ? el(EsqueletoDaTela) : el(TELAS[rota.tela] || TELAS.naoEncontrado, { params: rota.params, ctx, key: hash });
   return el(Contexto.Provider, { value: ctx },
     el('a', { class: 'pular', href: '#conteudo', onClick: (e) => { e.preventDefault(); document.getElementById('conteudo').focus(); } }, 'Ir para o conteúdo'),
     rota && !rota.redirecionar ? el(Barra, { rota, sessao, ctx, aberto: menuAberto, alternar: () => setMenuAberto((a) => !a) }) : el('header', { id: 'topo', hidden: true }),
     el('main', { id: 'conteudo', tabIndex: -1, class: rota && !rota.redirecionar ? 'tela-' + rota.tela + ' animar' : '' },
+      partes !== null ? el(FaixaHistorico, { estado, tentarDeNovo: () => nucleo.current.espelho.tentarDeNovo() }) : null,
       !pronto ? el('p', { class: 'sub', role: 'status' }, 'Carregando…') : el(LimiteDeErro, { sessao, key: hash }, corpo)));
 }
 
