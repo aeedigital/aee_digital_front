@@ -4,6 +4,7 @@ import "@/lib/v2/estilos/tema.css";
 import "@/lib/v2/estilos/telas.css";
 import "@/lib/v2/estilos/movimento.css";
 import "@/lib/v2/estilos/moderno.css";
+import "@/lib/v2/estilos/historico.css";
 
 export const metadata: Metadata = {
   title: "Aliança Digital",

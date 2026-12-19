@@ -27,3 +27,11 @@ npm run test:run                                      # inclui tests/unit/v2
 - Estilo: o CSS do protótipo é mantido (não foi reescrito em Tailwind) para o visual e as animações ficarem idênticos. Migrar para um único estilo é possível depois da troca.
 - As transições entre telas usam a View Transitions API do navegador (`startViewTransition` + `flushSync`), com os mesmos nomes do protótipo.
 - Filtros e ordens de cada tela são lembrados enquanto a pessoa navega (`ui/memoria.js`) e limpos ao sair.
+
+## Carregamento do histórico em partes
+O painel não espera mais o histórico inteiro: ao entrar, o administrador recebe só a base leve (`GET /v2/dados/base`) e o histórico do formulário antigo chega depois, uma regional por vez (`GET /v2/dados/legado?parte=<id>`), até 3 ao mesmo tempo.
+- Lazy: nada do histórico é pedido até a pessoa abrir uma tela que depende dele; a regional da tela aberta vai na frente (`ui/historico.jsx`, `partesDaTela`).
+- Enquanto faltam partes, a tela mostra um esqueleto e uma faixa com o andamento ("N de M"), para ninguém ler número incompleto. A faixa some quando tudo chegou.
+- Se uma regional falha, a faixa avisa qual e oferece "Tentar de novo" só para ela; as outras continuam.
+- API antiga sem a rota nova (404) cai em `GET /v2/dados`, que devolve tudo de uma vez.
+- Código: `lib/v2/dados/espelho.js` (`carregarHistorico`, `tentarDeNovo`, `AEE.historicoPronto`), `lib/v2/ui/app.jsx`.

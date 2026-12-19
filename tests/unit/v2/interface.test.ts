@@ -42,3 +42,36 @@ test('paginação desativa Anterior na primeira página e Próxima na última', 
   assert.doesNotMatch(p(1), /disabled=""[^>]*>Próxima/);
   assert.match(p(3), /disabled=""[^>]*>Próxima/);
 });
+
+import { EsqueletoDaTela, FaixaHistorico, partesDaTela } from '@/lib/v2/ui/historico.jsx';
+
+const baseDe = () => ({ centros: [{ id: 'c1', regionalId: 'r1' }, { id: 'c2', regionalId: null }], regionais: [{ id: 'r1', nome: 'ABC' }] });
+const estadoDe = (feitas, falhas = []) => ({ base: baseDe(), historico: { partes: ['r1', 'r2', 'r3'], feitas: new Set(feitas), falhas: new Set(falhas) } });
+
+test('histórico: quais telas esperam e por quais partes', () => {
+  const b = baseDe();
+  assert.deepEqual(partesDaTela({ tela: 'painel', params: {} }, b), []);
+  assert.deepEqual(partesDaTela({ tela: 'regional', params: { r: 'r1' } }, b), ['r1']);
+  assert.deepEqual(partesDaTela({ tela: 'ficha', params: { c: 'c1' } }, b), ['r1']);
+  assert.deepEqual(partesDaTela({ tela: 'ficha', params: { c: 'c2' } }, b), ['sem-regional']);
+  assert.equal(partesDaTela({ tela: 'revisao', params: { c: 'c1' } }, b), null);
+  assert.equal(partesDaTela({ tela: 'entrada', params: {} }, b), null);
+});
+
+test('faixa de histórico mostra o andamento, avisa a falha e some quando tudo chegou', () => {
+  const andamento = html(el(FaixaHistorico, { estado: estadoDe(['r1']), tentarDeNovo: () => {} }));
+  assert.match(andamento, /Carregando o histórico das regionais/);
+  assert.match(andamento, /1 de 3/);
+  const erro = html(el(FaixaHistorico, { estado: estadoDe(['r1'], ['r1x', 'r2']), tentarDeNovo: () => {} }));
+  assert.match(erro, /faixa-historico erro/);
+  assert.match(erro, /r2 não carregou/);
+  assert.match(erro, /Tentar de novo/);
+  assert.equal(html(el(FaixaHistorico, { estado: estadoDe(['r1', 'r2', 'r3']), tentarDeNovo: () => {} })), '');
+  assert.equal(html(el(FaixaHistorico, { estado: { base: baseDe(), historico: { partes: [], feitas: new Set(), falhas: new Set() } }, tentarDeNovo: () => {} })), '');
+});
+
+test('esqueleto aparece como região ocupada e escondida dos leitores de tela', () => {
+  const h = html(el(EsqueletoDaTela));
+  assert.match(h, /aria-busy="true"/);
+  assert.match(h, /class="esqueleto e-titulo" aria-hidden="true"/);
+});

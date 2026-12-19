@@ -102,3 +102,103 @@ test('análise do coordenador também vai ao servidor', async () => {
 
 import { afterAll } from 'vitest';
 afterAll(restaurar);
+
+// ---- histórico em partes (lazy) ----
+function montarPainel({ falhar = new Set(), paradas = false } = {}) {
+  restaurar();
+  const estado = AEE.criarEstado(memoria());
+  const chamadas = [];
+  const soltar = [];
+  const entrega = (centroId, ano) => ({ centroId, ano, entregueEm: ano + '-02-01', respostas: {}, legado: true });
+  const cliente = { chamar: async (metodo, caminho) => {
+    chamadas.push(caminho);
+    if (caminho === '/v2/dados/base') {
+      return { centros: [{ id: 'c1', nome: 'A', apelido: 'A', regionalId: 'r1', status: 'Inscrita' }, { id: 'c2', nome: 'B', apelido: 'B', regionalId: 'r2', status: 'Integrada' }],
+        regionais: [{ id: 'r1', nome: 'R1' }, { id: 'r2', nome: 'R2' }], periodos: [], entregas: [entrega('c1', 2026)], alteracoes: [], partes: ['r1', 'r2'] };
+    }
+    const parte = decodeURIComponent(caminho.split('parte=')[1]);
+    if (paradas) await new Promise((r) => soltar.push(r));
+    if (falhar.has(parte)) { falhar.delete(parte); const e = new Error('Tempo esgotado'); e.status = 0; throw e; }
+    const centroId = parte === 'r1' ? 'c1' : 'c2';
+    const e = entrega(centroId, 2025);
+    if (centroId === 'c1') e.analise = { situacao: 'Integrada', frequente: 'Sim', finalizadaEm: '2025-03-01' };
+    return { parte, entregas: [e, entrega(centroId, 2026)] };
+  } };
+  const progresso = [];
+  const espelho = AEE.ligarApi(estado, cliente, { aoProgresso: () => progresso.push(1) });
+  return { estado, espelho, chamadas, progresso, soltar };
+}
+const esperar = (ms = 400) => new Promise((r) => setTimeout(r, ms));
+
+test('base leve não busca o histórico até alguma tela pedir (lazy)', async () => {
+  const { estado, espelho, chamadas } = montarPainel();
+  await espelho.hidratar({ perfil: 'admin' });
+  await esperar(50);
+  assert.deepEqual(chamadas, ['/v2/dados/base']);
+  assert.equal(AEE.historicoPronto(estado), false);
+  assert.equal(estado.base.entregas.length, 1);
+});
+
+test('histórico chega por partes, junta sem duplicar e refaz a situação pela última análise', async () => {
+  const { estado, espelho, chamadas, progresso } = montarPainel();
+  await espelho.hidratar({ perfil: 'admin' });
+  espelho.carregarHistorico([]);
+  await esperar();
+  assert.deepEqual(chamadas.slice(1).sort(), ['/v2/dados/legado?parte=r1', '/v2/dados/legado?parte=r2']);
+  assert.equal(AEE.historicoPronto(estado), true);
+  assert.deepEqual(estado.base.entregas.map((e) => e.centroId + ':' + e.ano).sort(), ['c1:2025', 'c1:2026', 'c2:2025', 'c2:2026']);
+  assert.equal(estado.base.centros.find((c) => c.id === 'c1').status, 'Integrada'); // veio da análise de 2025
+  assert.ok(progresso.length >= 1);
+});
+
+test('a regional da tela aberta é buscada primeiro e a tela dela só espera por ela', async () => {
+  const { estado, espelho, chamadas, soltar } = montarPainel({ paradas: true });
+  await espelho.hidratar({ perfil: 'admin' });
+  espelho.carregarHistorico(['r2']);
+  await esperar(20);
+  assert.equal(chamadas[1], '/v2/dados/legado?parte=r2');
+  soltar.shift()(); // só a r2 termina
+  await esperar(20);
+  assert.equal(AEE.historicoPronto(estado, ['r2']), true);
+  assert.equal(AEE.historicoPronto(estado, ['r1']), false);
+  assert.equal(AEE.historicoPronto(estado), false);
+  soltar.splice(0).forEach((f) => f());
+});
+
+test('parte que falha fica marcada, as outras seguem e "tentar de novo" busca só a que falhou', async () => {
+  const { estado, espelho, chamadas } = montarPainel({ falhar: new Set(['r2']) });
+  await espelho.hidratar({ perfil: 'admin' });
+  espelho.carregarHistorico([]);
+  await esperar();
+  assert.deepEqual([...estado.historico.falhas], ['r2']);
+  assert.equal(estado.historico.feitas.has('r1'), true);
+  assert.equal(AEE.historicoPronto(estado), false);
+  const antes = chamadas.length;
+  espelho.tentarDeNovo();
+  await esperar();
+  assert.deepEqual(chamadas.slice(antes), ['/v2/dados/legado?parte=r2']);
+  assert.equal(AEE.historicoPronto(estado), true);
+});
+
+test('servidor sem a rota nova (404) cai em /v2/dados e não há nada a buscar depois', async () => {
+  restaurar();
+  const estado = AEE.criarEstado(memoria());
+  const chamadas = [];
+  const cliente = { chamar: async (m, caminho) => {
+    chamadas.push(caminho);
+    if (caminho === '/v2/dados/base') { const e = new Error('Not Found'); e.status = 404; throw e; }
+    return { centros: [], regionais: [], periodos: [], entregas: [], alteracoes: [] };
+  } };
+  const espelho = AEE.ligarApi(estado, cliente);
+  await espelho.hidratar({ perfil: 'admin' });
+  espelho.carregarHistorico([]);
+  assert.deepEqual(chamadas, ['/v2/dados/base', '/v2/dados']);
+  assert.equal(AEE.historicoPronto(estado), true);
+});
+
+test('centro não busca histórico', async () => {
+  const { estado, espelho, chamadas } = (() => { const m = montar(); return m; })();
+  await espelho.hidratar({ perfil: 'centro', centroId: estado.base.centros[0].id });
+  espelho.carregarHistorico([]);
+  assert.equal(chamadas.some((c) => c[1].includes('/legado')), false);
+});
